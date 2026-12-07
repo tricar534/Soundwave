@@ -47,10 +47,6 @@ export function searchTracks(query) {
   return request(`/search?q=${encodeURIComponent(query)}`);
 }
 
-// Sprint 4 Task 2 - frontend-only integration contract (confirm with backend owner):
-// POST /api/auth/login with { identifier, password }.
-// A successful response is JSON. Authentication state/session persistence
-// belongs to the next frontend task, not this API service.
 export class LoginRequestError extends Error {
   constructor(message, status) {
     super(message);
@@ -69,7 +65,6 @@ export async function login({ identifier, password }) {
       body: JSON.stringify({ username: identifier.trim(), password }),
     });
   } catch {
-    // Do not display raw network errors, which can contain internal details.
     throw new LoginRequestError("Cannot reach the authentication server. Please try again.");
   }
 
@@ -99,7 +94,6 @@ export async function login({ identifier, password }) {
     throw new LoginRequestError("The authentication server returned an invalid response.");
   }
 
-  // Do not store any returned tokens or user details here.
   return data;
 }
 
@@ -124,3 +118,21 @@ export async function getCurrentUser(token) {
     throw new LoginRequestError("Invalid authentication session response.");
   }
 }
+
+
+function playlistRequest(token, path = "", options = {}) {
+  return request(`/playlists${path}`, {
+    ...options, headers: { Authorization: `Bearer ${token}` },
+  });
+}
+export const listPlaylists = (token) => playlistRequest(token);
+export const createPlaylist = (token, name) => playlistRequest(token, "", {
+  method: "POST", body: JSON.stringify({ name }),
+});
+export const getPlaylist = (token, id) => playlistRequest(token, `/${encodeURIComponent(id)}`);
+export const addPlaylistTrack = (token, id, trackId) => playlistRequest(token, `/${encodeURIComponent(id)}/tracks`, {
+  method: "POST", body: JSON.stringify({ trackId: String(trackId) }),
+});
+export const removePlaylistTrack = (token, id, trackId) => playlistRequest(token, `/${encodeURIComponent(id)}/tracks/${encodeURIComponent(trackId)}`, {
+  method: "DELETE",
+});
