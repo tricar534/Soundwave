@@ -1,14 +1,9 @@
-
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
 import * as api from "./services/api";
 import { mockTracks } from "./test/apiMocks";
 
-// SW-220: Mock API responses so navigation tests do not
-// require a running backend or PostgreSQL database.
-// Keep the real LoginRequestError class so its message is not erased by auto-mocking.
-// Mock only network-facing functions used by App and its child components.
 vi.mock("./services/api", async (importOriginal) => {
   const actual = await importOriginal();
   return {
@@ -18,6 +13,7 @@ vi.mock("./services/api", async (importOriginal) => {
     getHealth: vi.fn(),
     getTracks: vi.fn(),
     searchTracks: vi.fn(),
+    listPlaylists: vi.fn(),
   };
 });
 
@@ -25,14 +21,12 @@ const TEST_TOKEN = "a".repeat(64);
 
 beforeEach(() => {
   mockTracks.success();
+  vi.mocked(api.listPlaylists).mockResolvedValue({ playlists: [] });
   vi.mocked(api.getHealth).mockResolvedValue({ status: "ok" });
   vi.mocked(api.login).mockReset();
   vi.mocked(api.getCurrentUser).mockReset();
   vi.mocked(api.getCurrentUser).mockResolvedValue({ user: { id: "u-123", username: "listener" } });
 
-  // SW-MS: Search now calls the real GET /api/search endpoint instead of
-  // filtering the catalog in the browser, so it needs its own mock here.
-  // Mirror the real backend's substring match against the one fixture track.
   vi.mocked(api.searchTracks).mockImplementation(async (query) => {
     const haystack = "real track";
     const tracks = haystack.includes(query.toLowerCase())
@@ -53,7 +47,6 @@ beforeEach(() => {
 });
 
 describe("App search navigation", () => {
-  // SW-220: Verify unfinished Home searches survive navigation.
   it("preserves Home search input after visiting Search", () => {
     render(<App />);
 
@@ -61,22 +54,18 @@ describe("App search navigation", () => {
       name: "Search music",
     });
 
-    // Type without submitting the search.
     fireEvent.change(homeInput, {
       target: { value: "hello" },
     });
 
-    // Leave Home and return.
     fireEvent.click(screen.getByRole("button", { name: "Search" }));
     fireEvent.click(screen.getByRole("button", { name: "Home" }));
 
-    // App should restore the unfinished search draft.
     expect(
       screen.getByRole("searchbox", { name: "Search music" })
     ).toHaveValue("hello");
   });
 
-  // SW-220: Verify query submission and Search input persistence.
   it("submits Home search and preserves Search input", async () => {
     render(<App />);
 
@@ -84,41 +73,32 @@ describe("App search navigation", () => {
       name: "Search music",
     });
 
-    // Enter a query on Home and submit it.
     fireEvent.change(homeInput, {
       target: { value: "Real" },
     });
 
     fireEvent.submit(homeInput.closest("form"));
 
-    // Search opens with the submitted query.
     const searchInput = screen.getByPlaceholderText("Search Soundwave");
     expect(searchInput).toHaveValue("Real");
 
-    // The matching backend fixture track should appear.
     expect(await screen.findByText("Real Track")).toBeInTheDocument();
 
-    // Edit the query directly on Search.
     fireEvent.change(searchInput, {
       target: { value: "unknown" },
     });
 
-    // SW-MS: the result now comes back from a debounced backend call,
-    // not an instant client-side filter, so wait for it.
     expect(
       await screen.findByText("No songs, artists, or playlists found.")
     ).toBeInTheDocument();
 
-    // Navigate away from Search and return.
     fireEvent.click(screen.getByRole("button", { name: "Library" }));
     fireEvent.click(screen.getByRole("button", { name: "Search" }));
 
-    // The edited Search query should be preserved.
     expect(
       screen.getByPlaceholderText("Search Soundwave")
     ).toHaveValue("unknown");
 
-    // Submitting another Home query should replace it.
     fireEvent.click(screen.getByRole("button", { name: "Home" }));
 
     const restoredHomeInput = screen.getByRole("searchbox", {
@@ -335,9 +315,6 @@ describe("Sprint 4 Task 4 - protected navigation and authentication errors", () 
   });
 });
 
-
-// New Jira testing task: cross-feature regression scenarios not covered by
-// the original login, state, and protected-navigation implementation tests.
 describe("Sprint 4 - authentication workflow regression coverage", () => {
   function requestLibraryAndSubmit(password = "synthetic-first") {
     fireEvent.click(screen.getByRole("button", { name: "Library" }));
