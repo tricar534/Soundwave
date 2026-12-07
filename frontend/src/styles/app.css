@@ -388,3 +388,11 @@ button {
   }
 }
 
+
+.playlist-controls { margin: 12px 0; }
+.playlist-controls button, .playlist-controls input, .playlist-controls select {
+  padding: 8px 12px; margin: 4px; border: 1px solid #64748b; border-radius: 6px;
+  background: #1e293b; color: #f8fafc;
+}
+.playlist-controls button:disabled { opacity: .55; cursor: not-allowed; }
+.playlist-controls li { margin: 6px 0; }
