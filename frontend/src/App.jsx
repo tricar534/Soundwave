@@ -4,13 +4,15 @@ import PlaybackBar from "./components/PlaybackBar";
 import HomePage from "./pages/HomePage";
 import SearchPage from "./pages/SearchPage";
 import LibraryPage from "./pages/LibraryPage";
-import { login, getCurrentUser, LoginRequestError } from "./services/api";
+import { login, register, getCurrentUser, LoginRequestError } from "./services/api";
 import { extractAuthenticatedUser } from "./auth/authUser";
 import LoginPage from "./pages/LoginPage";
+import RegistrationPage from "./pages/RegistrationPage";
 import "./styles/app.css";
 
 function App() {
   const [currentPage, setCurrentPage] = useState("home");
+  const [registrationMessage, setRegistrationMessage] = useState("");
   const [currentTrack, setCurrentTrack] = useState(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [homeQuery, setHomeQuery] = useState("");
@@ -21,6 +23,7 @@ function App() {
   const [intendedPage, setIntendedPage] = useState(null);
 
   function handleNavigate(page) {
+    setRegistrationMessage("");
     if (page === "library" && !authenticatedUser) {
       setIntendedPage("library");
       setCurrentPage("login");
@@ -33,6 +36,18 @@ function App() {
     setCurrentPage(page);
   }
 
+  async function handleRegister(credentials) {
+    const response = await register(credentials);
+    setRegistrationMessage("Account created successfully. You can now sign in.");
+    setCurrentPage((page) => page === "registration" ? "login" : page);
+    return response;
+  }
+
+  function openRegistration() {
+    setRegistrationMessage("");
+    setCurrentPage("registration");
+  }
+
   async function handleLogin(credentials) {
     const response = await login(credentials);
     // Do not mark a user signed in merely because an HTTP request succeeded.
@@ -42,12 +57,14 @@ function App() {
     const sessionResponse = await getCurrentUser(response.token);
     const user = extractAuthenticatedUser(sessionResponse);
     setAuthenticatedUser(user);
+    setRegistrationMessage("");
     setCurrentPage(intendedPage === "library" ? "library" : "home");
     setIntendedPage(null);
     return response;
   }
 
   function handleLogout() {
+    setRegistrationMessage("");
     // UI-only logout until the backend exposes an approved session-revocation endpoint.
     setAuthenticatedUser(null);
     setIntendedPage(null);
@@ -72,13 +89,18 @@ function App() {
       case "library":
         // Defense in depth if another navigation path sets the page directly.
         return authenticatedUser ? <LibraryPage /> : (
-          <LoginPage onLogin={handleLogin} accessMessage="Sign in to access your Library." />
+          <LoginPage onLogin={handleLogin} onCreateAccount={openRegistration} accessMessage="Sign in to access your Library." />
         );
+
+      case "registration":
+        return <RegistrationPage onRegister={handleRegister} onSignIn={() => setCurrentPage("login")} />;
 
       case "login":
         return <LoginPage
           onLogin={handleLogin}
-          accessMessage={intendedPage === "library" ? "Sign in to access your Library." : ""}
+          onCreateAccount={openRegistration}
+          registrationMessage={registrationMessage}
+          accessMessage={!registrationMessage && intendedPage === "library" ? "Sign in to access your Library." : ""}
         />;
 
       case "home":

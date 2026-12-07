@@ -8,7 +8,7 @@ import "../styles/login.css";
  * The parent App owns short-lived authentication UI state and logout.
  * This component never stores passwords or authentication tokens.
  */
-function LoginPage({ onLogin, accessMessage = "" }) {
+function LoginPage({ onLogin, accessMessage = "", registrationMessage = "", onCreateAccount }) {
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [errors, setErrors] = useState({});
@@ -62,6 +62,7 @@ function LoginPage({ onLogin, accessMessage = "" }) {
         description="Enter your Soundwave account details."
       />
 
+      {registrationMessage && <p className="login-access-notice" role="status">{registrationMessage}</p>}
       {accessMessage && <p className="login-access-notice" role="status">{accessMessage}</p>}
 
       <div className="login-panel">
@@ -122,6 +123,7 @@ function LoginPage({ onLogin, accessMessage = "" }) {
           </button>
         </form>
         {notice && <p className="login-notice" role="status">{notice}</p>}
+        {onCreateAccount && <p className="login-notice auth-navigation">New to Soundwave? <button type="button" className="auth-link" onClick={onCreateAccount} disabled={isSubmitting}>Create an account</button></p>}
       </div>
     </section>
   );
