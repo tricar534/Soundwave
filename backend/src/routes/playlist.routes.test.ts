@@ -1,11 +1,9 @@
-
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import express from 'express';
 import request from 'supertest';
 import type { NextFunction, Request, Response } from 'express';
 import playlistRoutes from './playlist.routes';
 
-// Mock PostgreSQL so these tests do not change real database data.
 const { queryMock } = vi.hoisted(() => ({
   queryMock: vi.fn(),
 }));
@@ -14,7 +12,6 @@ vi.mock('../db', () => ({
   pool: { query: queryMock },
 }));
 
-// Simulate two authenticated users for testing route authorization.
 vi.mock('../middleware/requireAuth', () => ({
   requireAuth: (req: Request, res: Response, next: NextFunction) => {
     const authorization = req.get('Authorization');
@@ -155,7 +152,6 @@ describe('SW-255 — Playlist API automated tests', () => {
   });
 
   it('restricts access to another users playlist (404)', async () => {
-    // Simulate PostgreSQL returning no matching owner-owned record.
     queryMock.mockResolvedValueOnce({ rows: [] });
 
     const response = await request(app)
@@ -174,5 +170,38 @@ describe('SW-255 — Playlist API automated tests', () => {
     expect(listResponse.status).toBe(401);
     expect(detailResponse.status).toBe(401);
     expect(queryMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('Sprint 6 track membership', () => {
+  it.each([[true, 201], [false, 200]])('adds idempotently (%s)', async (changed, status) => {
+    queryMock.mockResolvedValueOnce({ rows: [{ owned: true, found: true, changed }] });
+    const response = await request(app).post('/api/playlists/5/tracks').set('Authorization', 'Bearer user-1').send({ trackId: '9' });
+    expect(response.status).toBe(status);
+    expect(response.body).toEqual({ added: changed });
+    expect(queryMock.mock.calls[0][1]).toEqual(['5', '101', '9']);
+    expect(queryMock.mock.calls[0][0]).toContain('ON CONFLICT');
+  });
+  it.each([{ owned: false, found: true }, { owned: true, found: false }])('rejects unavailable membership %j', async (row) => {
+    queryMock.mockResolvedValueOnce({ rows: [row] });
+    expect((await request(app).post('/api/playlists/5/tracks').set('Authorization', 'Bearer user-2').send({ trackId: '9' })).status).toBe(404);
+  });
+  it('rejects invalid and unauthenticated mutations', async () => {
+    expect((await request(app).post('/api/playlists/5/tracks').send({ trackId: '9' })).status).toBe(401);
+    expect((await request(app).post('/api/playlists/5/tracks').set('Authorization', 'Bearer user-1').send({ trackId: '0' })).status).toBe(400);
+    expect((await request(app).delete('/api/playlists/5/tracks/abc').set('Authorization', 'Bearer user-1')).status).toBe(400);
+    expect(queryMock).not.toHaveBeenCalled();
+  });
+  it.each([true, false])('removes membership idempotently (%s)', async (changed) => {
+    queryMock.mockResolvedValueOnce({ rows: [{ owned: true, changed }] });
+    const response = await request(app).delete('/api/playlists/5/tracks/9').set('Authorization', 'Bearer user-1');
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ removed: changed });
+    expect(queryMock.mock.calls[0][0]).toContain('DELETE FROM playlist_tracks');
+  });
+  it('rejects removal from another account', async () => {
+    queryMock.mockResolvedValueOnce({ rows: [{ owned: false, changed: false }] });
+    expect((await request(app).delete('/api/playlists/5/tracks/9').set('Authorization', 'Bearer user-2')).status).toBe(404);
+    expect(queryMock.mock.calls[0][1]).toEqual(['5', '202', '9']);
   });
 });
