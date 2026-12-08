@@ -1,0 +1,21 @@
+/* Extend the shared login form without changing its existing palette. */
+.registration-password { position: relative; }
+.registration-password input { padding-right: 48px; }
+.registration-eye {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 36px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #cbd5e1;
+}
+.registration-eye:hover { color: #c4b5fd; }
+.registration-eye:focus-visible { outline: 2px solid #c4b5fd; }
+.registration-hint { margin: 0; font-size: 0.875rem; color: #cbd5e1; }
+.registration-page button:disabled { opacity: 0.65; cursor: not-allowed; }
