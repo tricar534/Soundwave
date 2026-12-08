@@ -1,0 +1,145 @@
+.sw-recently-played {
+  background: #181818;
+  color: #ffffff;
+  padding: 24px;
+  border-radius: 12px;
+  margin: 20px 0;
+}
+
+.sw-recently-played .sw-recent-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.sw-recently-played .sw-recent-header h2 {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 700;
+}
+
+.sw-recently-played .sw-recent-clear {
+  background: transparent;
+  border: 1px solid #555;
+  border-radius: 20px;
+  padding: 8px 14px;
+  color: #b3b3b3;
+  cursor: pointer;
+}
+
+.sw-recently-played .sw-recent-clear:hover {
+  color: #ffffff;
+  border-color: #ffffff;
+}
+
+.sw-recently-played .sw-recent-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.sw-recently-played .sw-recent-track {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px;
+  border-radius: 8px;
+  transition: background-color 0.2s ease;
+}
+
+.sw-recently-played .sw-recent-track:hover {
+  background: #282828;
+}
+
+.sw-recently-played .sw-recent-artwork {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 52px;
+  height: 52px;
+  background: #333333;
+  border-radius: 6px;
+  font-size: 26px;
+  color: #1ed760;
+}
+
+.sw-recently-played .sw-recent-details {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  gap: 4px;
+}
+
+.sw-recently-played .sw-recent-title {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.sw-recently-played .sw-recent-artist {
+  color: #b3b3b3;
+  font-size: 14px;
+}
+
+.sw-recently-played .sw-recent-time {
+  color: #999999;
+  font-size: 12px;
+}
+
+.sw-recently-played .sw-recent-play {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 42px;
+  height: 42px;
+  border: none;
+  border-radius: 50%;
+  background: #1ed760;
+  color: #000000;
+  cursor: pointer;
+}
+
+.sw-recently-played .sw-recent-play:hover {
+  background: #3be477;
+}
+
+.sw-recently-played .sw-recent-play:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.sw-recently-played button:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 3px;
+}
+
+.sw-recently-played .sw-recent-empty {
+  padding: 24px;
+  text-align: center;
+  color: #b3b3b3;
+}
+
+.sw-recently-played .sw-recent-empty span {
+  font-size: 14px;
+}
+
+.sw-recently-played .sw-recent-error {
+  color: #ff8b8b;
+}
+
+@media (max-width: 600px) {
+  .sw-recently-played {
+    padding: 16px;
+  }
+
+  .sw-recently-played .sw-recent-header h2 {
+    font-size: 18px;
+  }
+
+  .sw-recently-played .sw-recent-track {
+    gap: 8px;
+    padding: 8px;
+  }
+}
