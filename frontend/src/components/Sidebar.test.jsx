@@ -150,3 +150,25 @@ describe("Sprint 4 - sidebar authentication regression coverage", () => {
     expect(screen.queryByRole("img")).not.toBeInTheDocument();
   });
 });
+
+describe("Sidebar - Sprint 6 Account Management", () => {
+  it("shows a profile link for signed-in users that navigates to account", () => {
+    const onNavigate = vi.fn();
+    render(
+      <Sidebar
+        currentPage="home"
+        onNavigate={onNavigate}
+        authenticatedUser={{ id: "1", displayName: "listener" }}
+        onLogout={() => {}}
+      />
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Your profile" }));
+    expect(onNavigate).toHaveBeenCalledWith("account");
+  });
+
+  it("does not show the profile link to guests", () => {
+    render(<Sidebar currentPage="home" onNavigate={() => {}} />);
+    expect(screen.queryByRole("button", { name: "Your profile" })).not.toBeInTheDocument();
+  });
+});

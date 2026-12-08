@@ -14,6 +14,8 @@ vi.mock("./services/api", async (importOriginal) => {
     getTracks: vi.fn(),
     searchTracks: vi.fn(),
     listPlaylists: vi.fn(),
+    logoutSession: vi.fn(),
+    updateProfile: vi.fn(),
   };
 });
 
@@ -26,6 +28,9 @@ beforeEach(() => {
   vi.mocked(api.login).mockReset();
   vi.mocked(api.getCurrentUser).mockReset();
   vi.mocked(api.getCurrentUser).mockResolvedValue({ user: { id: "u-123", username: "listener" } });
+  vi.mocked(api.logoutSession).mockReset();
+  vi.mocked(api.logoutSession).mockResolvedValue(undefined);
+  vi.mocked(api.updateProfile).mockReset();
 
   vi.mocked(api.searchTracks).mockImplementation(async (query) => {
     const haystack = "real track";
@@ -387,5 +392,108 @@ describe("Sprint 4 - authentication workflow regression coverage", () => {
     expect(screen.getByPlaceholderText("Search Soundwave")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Home" }));
     expect(screen.getByRole("searchbox", { name: "Search music" })).toBeInTheDocument();
+  });
+});
+
+describe("Sprint 6 Account Management - profile, update and logout", () => {
+  function submitLoginOnPage() {
+    const main = screen.getByRole("main");
+    fireEvent.change(within(main).getByRole("textbox", { name: "Email or username" }), {
+      target: { value: "listener" },
+    });
+    fireEvent.change(within(main).getByLabelText("Password"), {
+      target: { value: "synthetic-only" },
+    });
+    fireEvent.click(within(main).getByRole("button", { name: "Sign in" }));
+  }
+
+  async function signIn() {
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    submitLoginOnPage();
+    await screen.findByText("Signed in as listener");
+  }
+
+  beforeEach(() => {
+    vi.mocked(api.login).mockResolvedValue({ token: TEST_TOKEN });
+    vi.mocked(api.getCurrentUser).mockResolvedValue({
+      user: { id: "u-123", username: "listener", email: "listener@example.com", createdAt: "2026-11-01T00:00:00Z" },
+    });
+  });
+
+  it("hides the profile link from signed-out visitors", () => {
+    render(<App />);
+    expect(screen.queryByRole("button", { name: "Your profile" })).not.toBeInTheDocument();
+  });
+
+  it("opens the Account page from the sidebar and shows the profile", async () => {
+    render(<App />);
+    await signIn();
+
+    fireEvent.click(screen.getByRole("button", { name: "Your profile" }));
+
+    expect(screen.getByRole("heading", { name: "Your Account" })).toBeInTheDocument();
+    expect(await screen.findByText("listener@example.com")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Your profile" })).toHaveAttribute("aria-current", "page");
+  });
+
+  it("updates the sidebar name after the username changes", async () => {
+    vi.mocked(api.updateProfile).mockResolvedValue({
+      user: { id: "u-123", username: "renamed", email: "listener@example.com" },
+    });
+    render(<App />);
+    await signIn();
+    fireEvent.click(screen.getByRole("button", { name: "Your profile" }));
+
+    fireEvent.click(await screen.findByRole("button", { name: "Edit profile" }));
+    fireEvent.change(screen.getByLabelText("Username"), { target: { value: "renamed" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+
+    expect(await screen.findByText("Signed in as renamed")).toBeInTheDocument();
+    expect(api.updateProfile).toHaveBeenCalledWith(TEST_TOKEN, { username: "renamed" });
+  });
+
+  it("revokes the session on the server when signing out", async () => {
+    render(<App />);
+    await signIn();
+
+    fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
+
+    expect(api.logoutSession).toHaveBeenCalledWith(TEST_TOKEN);
+    expect(screen.queryByText(/Signed in as/)).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Sign in" })).toBeInTheDocument();
+  });
+
+  it("signs out from the Account page and blocks the page afterwards", async () => {
+    render(<App />);
+    await signIn();
+    fireEvent.click(screen.getByRole("button", { name: "Your profile" }));
+    await screen.findByText("listener@example.com");
+
+    fireEvent.click(within(screen.getByRole("main")).getByRole("button", { name: "Sign out" }));
+
+    expect(api.logoutSession).toHaveBeenCalledWith(TEST_TOKEN);
+    expect(screen.getByRole("heading", { name: "Sign in" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Your Account" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Your profile" })).not.toBeInTheDocument();
+  });
+
+  it("still signs out locally if the server cannot be reached", async () => {
+    vi.mocked(api.logoutSession).mockRejectedValue(new Error("network down"));
+    render(<App />);
+    await signIn();
+
+    fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
+
+    expect(screen.queryByText(/Signed in as/)).not.toBeInTheDocument();
+    await act(async () => {});
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("does not store the session token in browser storage", async () => {
+    render(<App />);
+    await signIn();
+
+    const stored = JSON.stringify({ ...localStorage }) + JSON.stringify({ ...sessionStorage });
+    expect(stored).not.toContain(TEST_TOKEN);
   });
 });

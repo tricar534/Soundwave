@@ -1,0 +1,58 @@
+/* Sprint 6 Account Management: reuses the login panel look so the pages match. */
+.account-page .page-header {
+  margin-bottom: 24px;
+}
+
+.account-details {
+  display: grid;
+  gap: 16px;
+  margin: 0 0 24px;
+}
+
+.account-details dt {
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #94a3b8;
+}
+
+.account-details dd {
+  margin: 4px 0 0;
+  font-size: 1.05rem;
+  color: #f8fafc;
+  overflow-wrap: anywhere;
+}
+
+.account-actions {
+  display: flex;
+  gap: 12px;
+}
+
+.account-actions .login-submit {
+  flex: 1;
+}
+
+.account-secondary {
+  padding: 12px 16px;
+  border: 1px solid #64748b;
+  border-radius: 8px;
+  color: #e2e8f0;
+  background: transparent;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.account-secondary:hover {
+  background: #334155;
+}
+
+.account-secondary:focus-visible {
+  outline: 2px solid #c4b5fd;
+  outline-offset: 2px;
+}
+
+.account-signout {
+  width: min(100%, 430px);
+  margin-top: 16px;
+}
