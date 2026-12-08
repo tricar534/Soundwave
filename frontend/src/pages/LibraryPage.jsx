@@ -2,14 +2,16 @@ import { useEffect, useState } from "react";
 import PageHeader from "../components/PageHeader";
 import EmptyState from "../components/EmptyState";
 import { listPlaylists, createPlaylist, getPlaylist, removePlaylistTrack } from "../services/api";
+import History from "./History";
 
-function LibraryPage({ token }) {
+function LibraryPage({ token, userId, onTrackSelect }) {
   const [playlists, setPlaylists] = useState([]);
   const [detail, setDetail] = useState(null);
   const [name, setName] = useState("");
   const [creating, setCreating] = useState(false);
   const [busy, setBusy] = useState(Boolean(token));
   const [error, setError] = useState("");
+  const [showHistory, setShowHistory] = useState(false);
   useEffect(() => {
     if (!token) return;
     let active = true;
@@ -46,6 +48,27 @@ function LibraryPage({ token }) {
   }
   return <div className="page">
     <PageHeader title="Your Library" description="Your saved music will appear here." />
+    {token && (
+      <button
+        type="button"
+        className="library-history-toggle"
+        aria-expanded={showHistory}
+        aria-controls="library-history-panel"
+        onClick={() => setShowHistory(previous => !previous)}
+      >
+        {showHistory ? "Hide History" : "History"}
+      </button>
+    )}
+    {token && (
+      <div id="library-history-panel" hidden={!showHistory}>
+        {showHistory && (
+          <History
+            userId={userId}
+            onTrackSelect={onTrackSelect}
+          />
+        )}
+      </div>
+    )}
     {error && <p role="alert">{error}</p>}
     {busy && <p role="status">Loading playlists...</p>}
     {token && <div className="playlist-controls">
