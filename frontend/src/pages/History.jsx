@@ -1,18 +1,19 @@
 import { useEffect, useState } from "react";
 
 import {
-  getRecentlyPlayed,
-  clearRecentlyPlayed,
-  subscribeToRecentlyPlayed,
-} from "./recentlyPlayed";
+  getHistory,
+  removeFromHistory,
+  clearHistory,
+  subscribeToHistory,
+} from "../services/historyService";
 
-import "./RecentlyPlayed.css";
+import "../styles/History.css";
 
 function formatPlayedTime(timestamp) {
   const date = new Date(timestamp);
 
   if (Number.isNaN(date.getTime())) {
-    return "";
+    return "Unknown date";
   }
 
   const minutes = Math.max(
@@ -37,25 +38,39 @@ function formatPlayedTime(timestamp) {
   return date.toLocaleDateString();
 }
 
-export default function RecentlyPlayed({
+export default function History({
   userId,
   onTrackSelect,
 }) {
   const [tracks, setTracks] = useState(() =>
-    getRecentlyPlayed(userId)
+    getHistory(userId)
   );
 
+  const [searchQuery, setSearchQuery] = useState("");
   const [error, setError] = useState("");
 
   useEffect(() => {
     function refreshHistory() {
-      setTracks(getRecentlyPlayed(userId));
+      setTracks(getHistory(userId));
     }
 
     refreshHistory();
 
-    return subscribeToRecentlyPlayed(refreshHistory);
+    return subscribeToHistory(refreshHistory);
   }, [userId]);
+
+  const normalizedQuery =
+    searchQuery.trim().toLowerCase();
+
+  const filteredTracks = tracks.filter((track) => {
+    const title = String(track.title || "").toLowerCase();
+    const artist = String(track.artist || "").toLowerCase();
+
+    return (
+      title.includes(normalizedQuery) ||
+      artist.includes(normalizedQuery)
+    );
+  });
 
   async function handleTrackSelect(trackId) {
     setError("");
@@ -63,34 +78,52 @@ export default function RecentlyPlayed({
     try {
       await onTrackSelect(trackId);
     } catch {
-      setError(
-        "This track is currently unavailable."
-      );
+      setError("This track is currently unavailable.");
+    }
+  }
+
+  function handleRemoveTrack(trackId) {
+    setError("");
+
+    if (!removeFromHistory(trackId, userId)) {
+      setError("Unable to remove this track.");
     }
   }
 
   function handleClearHistory() {
     const confirmed = window.confirm(
-      "Clear your recently played tracks?"
+      "Are you sure you want to clear your listening history?"
     );
 
-    if (confirmed) {
-      clearRecentlyPlayed(userId);
+    if (!confirmed) {
+      return;
+    }
+
+    setError("");
+
+    if (!clearHistory(userId)) {
+      setError("Unable to clear listening history.");
     }
   }
 
   return (
     <section
-      className="sw-recently-played"
-      aria-label="Recently played tracks"
+      className="sw-history"
+      aria-label="Listening history"
     >
-      <div className="sw-recent-header">
-        <h2>Recently Played</h2>
+      <div className="sw-history-header">
+        <div>
+          <h2>History</h2>
+
+          <p className="sw-history-subtitle">
+            View and revisit your listening history.
+          </p>
+        </div>
 
         {tracks.length > 0 && (
           <button
             type="button"
-            className="sw-recent-clear"
+            className="sw-history-clear"
             onClick={handleClearHistory}
           >
             Clear history
@@ -99,60 +132,114 @@ export default function RecentlyPlayed({
       </div>
 
       {error && (
-        <p role="alert" className="sw-recent-error">
+        <p role="alert" className="sw-history-error">
           {error}
         </p>
       )}
 
-      {tracks.length === 0 ? (
-        <div className="sw-recent-empty">
-          <p>No recently played tracks.</p>
+      {userId == null ? (
+        <div className="sw-history-empty">
+          <p>Sign in to view your listening history.</p>
+        </div>
+      ) : tracks.length === 0 ? (
+        <div className="sw-history-empty">
+          <p>Your listening history is empty.</p>
+
           <span>
-            Play a song to start your listening history.
+            Play a song to start building your history.
           </span>
         </div>
       ) : (
-        <ul className="sw-recent-list">
-          {tracks.map((track) => (
-            <li
-              key={track.id}
-              className="sw-recent-track"
-            >
-              <div
-                className="sw-recent-artwork"
-                aria-hidden="true"
-              >
-                ♪
-              </div>
+        <>
+          <div className="sw-history-toolbar">
+            <input
+              type="search"
+              className="sw-history-search"
+              placeholder="Search your history..."
+              aria-label="Search listening history"
+              value={searchQuery}
+              onChange={(event) =>
+                setSearchQuery(event.target.value)
+              }
+            />
 
-              <div className="sw-recent-details">
-                <span className="sw-recent-title">
-                  {track.title}
-                </span>
+            <span className="sw-history-count">
+              {filteredTracks.length} of {tracks.length} tracks
+            </span>
+          </div>
 
-                <span className="sw-recent-artist">
-                  {track.artist}
-                </span>
+          {filteredTracks.length === 0 ? (
+            <div className="sw-history-empty">
+              <p>No matching tracks in your history.</p>
 
-                <span className="sw-recent-time">
-                  {formatPlayedTime(track.playedAt)}
-                </span>
-              </div>
+              <span>
+                Try searching for another title or artist.
+              </span>
+            </div>
+          ) : (
+            <ul className="sw-history-list">
+              {filteredTracks.map((track) => (
+                <li
+                  key={track.id}
+                  className="sw-history-track"
+                >
+                  <div
+                    className="sw-history-artwork"
+                    aria-hidden="true"
+                  >
+                    ♪
+                  </div>
 
-              <button
-                type="button"
-                className="sw-recent-play"
-                aria-label={`Play ${track.title}`}
-                disabled={!onTrackSelect}
-                onClick={() =>
-                  handleTrackSelect(track.id)
-                }
-              >
-                ▶
-              </button>
-            </li>
-          ))}
-        </ul>
+                  <div className="sw-history-details">
+                    <span className="sw-history-title">
+                      {track.title}
+                    </span>
+
+                    <span className="sw-history-artist">
+                      {track.artist}
+                    </span>
+
+                    <span className="sw-history-time">
+                      Last played:{" "}
+                      {formatPlayedTime(track.playedAt)}
+                    </span>
+
+                    <span className="sw-history-plays">
+                      Played {track.playCount || 1}{" "}
+                      {(track.playCount || 1) === 1
+                        ? "time"
+                        : "times"}
+                    </span>
+                  </div>
+
+                  <button
+                    type="button"
+                    className="sw-history-play"
+                    aria-label={`Play ${track.title}`}
+                    disabled={!onTrackSelect}
+                    onClick={() =>
+                      handleTrackSelect(track.id)
+                    }
+                  >
+                    ▶
+                  </button>
+
+                  <button
+                    type="button"
+                    className="sw-history-remove"
+                    aria-label={`Remove ${track.title} from history`}
+                    title="Remove from history"
+                    onClick={() =>
+                      handleRemoveTrack(track.id)
+                    }
+                  >
+                    ×
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
       )}
     </section>
   );

@@ -1,32 +1,51 @@
-const STORAGE_KEY = "soundwave.recentlyPlayed";
-const MAX_TRACKS = 10;
+const STORAGE_KEY = "soundwave.listeningHistory";
+const MAX_TRACKS = 50;
 const UPDATE_EVENT = "soundwave:history-updated";
 
 function getStorageKey(userId) {
-  return `${STORAGE_KEY}.${userId ?? "guest"}`;
+  return `${STORAGE_KEY}.${userId}`;
 }
 
-export function getRecentlyPlayed(userId) {
+export function getHistory(userId) {
+  if (userId == null) {
+    return [];
+  }
+
   try {
     const stored = localStorage.getItem(
       getStorageKey(userId)
     );
 
-    const tracks = JSON.parse(stored || "[]");
+    const history = JSON.parse(stored || "[]");
 
-    return Array.isArray(tracks) ? tracks : [];
+    if (!Array.isArray(history)) {
+      return [];
+    }
+
+    return history
+      .filter(
+        (track) =>
+          track &&
+          track.id != null &&
+          typeof track.title === "string"
+      )
+      .slice(0, MAX_TRACKS);
   } catch {
     return [];
   }
 }
 
-export function addRecentlyPlayed(track, userId) {
-  if (!track || track.id == null) {
-    return;
+export function addToHistory(track, userId) {
+  if (!track || track.id == null || userId == null) {
+    return false;
   }
 
   try {
-    const history = getRecentlyPlayed(userId);
+    const history = getHistory(userId);
+
+    const existingTrack = history.find(
+      (item) => String(item.id) === String(track.id)
+    );
 
     const updatedHistory = history.filter(
       (item) => String(item.id) !== String(track.id)
@@ -40,6 +59,7 @@ export function addRecentlyPlayed(track, userId) {
           ? track.artist
           : track.artist?.name || "Unknown Artist",
       playedAt: new Date().toISOString(),
+      playCount: (existingTrack?.playCount || 0) + 1,
     });
 
     localStorage.setItem(
@@ -50,22 +70,54 @@ export function addRecentlyPlayed(track, userId) {
     );
 
     window.dispatchEvent(new Event(UPDATE_EVENT));
+
+    return true;
   } catch {
-    // Storage failures must not interrupt playback.
+    // History storage failures must not interrupt playback.
+    return false;
   }
 }
 
-export function clearRecentlyPlayed(userId) {
+export function removeFromHistory(trackId, userId) {
+  if (userId == null) {
+    return false;
+  }
+
+  try {
+    const updatedHistory = getHistory(userId).filter(
+      (track) => String(track.id) !== String(trackId)
+    );
+
+    localStorage.setItem(
+      getStorageKey(userId),
+      JSON.stringify(updatedHistory)
+    );
+
+    window.dispatchEvent(new Event(UPDATE_EVENT));
+
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function clearHistory(userId) {
+  if (userId == null) {
+    return false;
+  }
+
   try {
     localStorage.removeItem(getStorageKey(userId));
 
     window.dispatchEvent(new Event(UPDATE_EVENT));
+
+    return true;
   } catch {
-    // Storage failures must not interrupt the app.
+    return false;
   }
 }
 
-export function subscribeToRecentlyPlayed(callback) {
+export function subscribeToHistory(callback) {
   window.addEventListener(UPDATE_EVENT, callback);
   window.addEventListener("storage", callback);
 
