@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
+import AddToPlaylist from "../components/AddToPlaylist";
 import MediaCard from "../components/MediaCard";
 import PageHeader from "../components/PageHeader";
 import { getTracks, searchTracks } from "../services/api";
 import { getTrackArtwork } from "../utils/trackArtwork";
 
-// Map a backend track record into the shape MediaCard expects.
 function mapTrack(track) {
   return {
     id: track.id,
@@ -17,35 +17,27 @@ function mapTrack(track) {
 
 function SearchPage({
   onSelectTrack,
+  token,
   initialQuery = "",
   onQueryChange,
 }) {
 
-  // Initialize Search with the last query saved in App.
   const [query, setQuery] = useState(initialQuery);
 
-  // Full catalog, shown when there is no active search query.
   const [catalog, setCatalog] = useState([]);
   const [catalogStatus, setCatalogStatus] = useState("loading");
 
-  // Backend-driven search results, shown while a query is active.
-  // SW-MS: replaces the old client-side filter of the loaded catalog.
   const [searchResults, setSearchResults] = useState([]);
-  const [searchStatus, setSearchStatus] = useState("idle"); // idle | loading | success | error
+  const [searchStatus, setSearchStatus] = useState("idle");
 
-  // Update the Search input and preserve its value in App.
   function handleQueryChange(event) {
     const nextQuery = event.target.value;
 
-    // Immediately update Search results as the user types.
     setQuery(nextQuery);
 
-    // Save the query in App so navigating away doesn't erase it.
-    // Optional chaining keeps SearchPage usable in standalone tests.
     onQueryChange?.(nextQuery);
   }
 
-  // Load the full catalog once, for the default browse view (no query).
   useEffect(() => {
     async function loadTracks() {
       try {
@@ -55,15 +47,12 @@ function SearchPage({
           setCatalog(data.tracks.map(mapTrack));
           setCatalogStatus("connected");
         } else {
-          // Backend is working, but no real catalog data exists yet.
           setCatalog([]);
           setCatalogStatus("empty");
         }
       } catch (error) {
         console.error("Unable to load backend tracks:", error);
 
-        // SW-MS: no more hardcoded sample-data fallback that masks a
-        // real backend failure. Show an honest unavailable state instead.
         setCatalog([]);
         setCatalogStatus("unavailable");
       }
@@ -72,8 +61,6 @@ function SearchPage({
     loadTracks();
   }, []);
 
-  // Run a real backend search (GET /api/search) whenever the query changes.
-  // SW-MS: replaces filtering the already-loaded catalog in the browser.
   useEffect(() => {
     const trimmed = query.trim();
 
@@ -86,7 +73,6 @@ function SearchPage({
     let cancelled = false;
     setSearchStatus("loading");
 
-    // Small debounce so we don't hit the API on every keystroke.
     const timeoutId = setTimeout(async () => {
       try {
         const data = await searchTracks(trimmed);
@@ -102,7 +88,6 @@ function SearchPage({
 
         console.error("Unable to search tracks:", error);
 
-        // SW-MS: a failed search shows a real error, not fake results.
         setSearchResults([]);
         setSearchStatus("error");
       }
@@ -154,8 +139,8 @@ function SearchPage({
 
       <div className="media-grid">
         {results.map((song) => (
+          <div key={song.id}>
           <MediaCard
-            key={song.id}
             title={song.title}
             subtitle={song.subtitle}
             image={song.image}
@@ -166,6 +151,8 @@ function SearchPage({
               }
             }}
           />
+          {token && <AddToPlaylist token={token} track={song} />}
+          </div>
         ))}
       </div>
 
