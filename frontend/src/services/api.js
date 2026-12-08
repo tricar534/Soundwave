@@ -119,6 +119,42 @@ export async function getCurrentUser(token) {
   }
 }
 
+export class RegistrationRequestError extends Error {
+  constructor(message, status) {
+    super(message);
+    this.name = "RegistrationRequestError";
+    this.status = status;
+  }
+}
+
+export async function register({ username, email, password }) {
+  let response;
+  try {
+    response = await fetch(`${API_BASE_URL}/auth/register`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username: username.trim(), email: email.trim(), password }),
+    });
+  } catch {
+    throw new RegistrationRequestError("Cannot reach the authentication server. Please try again.");
+  }
+  if (response.status !== 201) {
+    const messages = {
+      400: "Check your registration information and try again.",
+      409: "Username or email already in use.",
+      429: "Too many registration attempts. Please try again later.",
+    };
+    throw new RegistrationRequestError(messages[response.status] || "Registration failed. Please try again later.", response.status);
+  }
+  let data;
+  try { data = await response.json(); }
+  catch { throw new RegistrationRequestError("The registration server returned an invalid response."); }
+  if (typeof data?.user?.id !== "string" || !data.user.id.trim() ||
+      typeof data.user.username !== "string" || !data.user.username.trim() || data.error) {
+    throw new RegistrationRequestError("The registration server returned an invalid response.");
+  }
+  return data;
+}
 
 function playlistRequest(token, path = "", options = {}) {
   return request(`/playlists${path}`, {

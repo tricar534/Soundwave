@@ -5,9 +5,10 @@ import HomePage from "./pages/HomePage";
 import SearchPage from "./pages/SearchPage";
 import LibraryPage from "./pages/LibraryPage";
 import AccountPage from "./pages/AccountPage";
-import { login, getCurrentUser, logoutSession, LoginRequestError } from "./services/api";
+import { login, register, getCurrentUser, logoutSession, LoginRequestError } from "./services/api";
 import { extractAuthenticatedUser } from "./auth/authUser";
 import LoginPage from "./pages/LoginPage";
+import RegistrationPage from "./pages/RegistrationPage";
 import "./styles/app.css";
 
 // Pages that require a signed-in user, and the message shown on the Sign in
@@ -19,6 +20,7 @@ const PROTECTED_PAGES = {
 
 function App() {
   const [currentPage, setCurrentPage] = useState("home");
+  const [registrationMessage, setRegistrationMessage] = useState("");
   const [currentTrack, setCurrentTrack] = useState(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [homeQuery, setHomeQuery] = useState("");
@@ -33,6 +35,7 @@ function App() {
   const [intendedPage, setIntendedPage] = useState(null);
 
   function handleNavigate(page) {
+    setRegistrationMessage("");
     if (PROTECTED_PAGES[page] && !authenticatedUser) {
       setIntendedPage(page);
       setCurrentPage("login");
@@ -41,6 +44,18 @@ function App() {
 
     setIntendedPage(null);
     setCurrentPage(page);
+  }
+
+  async function handleRegister(credentials) {
+    const response = await register(credentials);
+    setRegistrationMessage("Account created successfully. You can now sign in.");
+    setCurrentPage((page) => page === "registration" ? "login" : page);
+    return response;
+  }
+
+  function openRegistration() {
+    setRegistrationMessage("");
+    setCurrentPage("registration");
   }
 
   async function handleLogin(credentials) {
@@ -112,10 +127,15 @@ function App() {
           <LoginPage onLogin={handleLogin} accessMessage={PROTECTED_PAGES.account} />
         );
 
+      case "registration":
+        return <RegistrationPage onRegister={handleRegister} onSignIn={() => setCurrentPage("login")} />;
+
       case "login":
         return <LoginPage
           onLogin={handleLogin}
-          accessMessage={PROTECTED_PAGES[intendedPage] ?? ""}
+          onCreateAccount={openRegistration}
+          registrationMessage={registrationMessage}
+          accessMessage={!registrationMessage ? PROTECTED_PAGES[intendedPage] ?? "" : ""}
         />;
 
       case "home":
