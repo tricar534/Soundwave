@@ -49,6 +49,15 @@ function Sidebar({ currentPage, onNavigate, authenticatedUser = null, onLogout }
         {authenticatedUser ? (
           <div className="sidebar-auth" aria-label="Account status">
             <p className="sidebar-auth-user">Signed in as {authenticatedUser.displayName}</p>
+            {/* Sprint 6 Account Management: entry point for View Profile. */}
+            <button
+              type="button"
+              className={currentPage === "account" ? "nav-button active" : "nav-button"}
+              onClick={() => onNavigate("account")}
+              aria-current={currentPage === "account" ? "page" : undefined}
+            >
+              Your profile
+            </button>
             <button type="button" className="nav-button" onClick={onLogout}>
               Sign out
             </button>

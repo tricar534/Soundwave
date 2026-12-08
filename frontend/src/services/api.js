@@ -136,3 +136,82 @@ export const addPlaylistTrack = (token, id, trackId) => playlistRequest(token, `
 export const removePlaylistTrack = (token, id, trackId) => playlistRequest(token, `/${encodeURIComponent(id)}/tracks/${encodeURIComponent(trackId)}`, {
   method: "DELETE",
 });
+
+// Sprint 6 Account Management (inherited from Group 4, previously Abril Perez).
+// Errors raised by the account API carry only safe, user-facing messages.
+export class AccountRequestError extends Error {
+  constructor(message, status) {
+    super(message);
+    this.name = "AccountRequestError";
+    this.status = status;
+  }
+}
+
+const SESSION_TOKEN_PATTERN = /^[0-9a-f]{64}$/;
+
+function assertSessionToken(token) {
+  if (typeof token !== "string" || !SESSION_TOKEN_PATTERN.test(token)) {
+    throw new AccountRequestError("Your session has expired. Please sign in again.", 401);
+  }
+}
+
+// PATCH /api/session/me with only the fields that changed.
+// Returns the updated profile ({ user: { id, username, email, createdAt } }).
+export async function updateProfile(token, changes) {
+  assertSessionToken(token);
+
+  let response;
+  try {
+    response = await fetch(`${API_BASE_URL}/session/me`, {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(changes),
+    });
+  } catch {
+    throw new AccountRequestError("Cannot reach the server. Please try again.");
+  }
+
+  if (!response.ok) {
+    const messageByStatus = {
+      400: "Check your profile information and try again.",
+      401: "Your session has expired. Please sign in again.",
+      404: "This account no longer exists.",
+      409: "That username or email is already in use.",
+    };
+
+    throw new AccountRequestError(
+      messageByStatus[response.status] || "Profile update failed. Please try again later.",
+      response.status,
+    );
+  }
+
+  try {
+    return await response.json();
+  } catch {
+    throw new AccountRequestError("The server returned an invalid response.");
+  }
+}
+
+// POST /api/session/logout revokes the session on the server so the token
+// cannot be reused, even if it was copied before sign-out.
+export async function logoutSession(token) {
+  assertSessionToken(token);
+
+  let response;
+  try {
+    response = await fetch(`${API_BASE_URL}/session/logout`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+    });
+  } catch {
+    throw new AccountRequestError("Cannot reach the server to end your session.");
+  }
+
+  // 401 means the session was already expired or revoked: nothing left to end.
+  if (!response.ok && response.status !== 401) {
+    throw new AccountRequestError("Could not end your session on the server.", response.status);
+  }
+}
